@@ -110,6 +110,16 @@ canvas { width: 100%; height: auto; display: block; background: #2f7a3a; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-mon { animation: none; } }
 
+/* Rules */
+.rules { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 18px 20px; display: grid; gap: 12px; }
+.rules h2 { color: #ffffff; font-size: 30px; }
+.rules ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 22px; }
+.rules li { position: relative; padding-left: 30px; font-size: 15px; color: var(--muted); }
+.rules li::before { content: "★"; position: absolute; left: 0; top: -1px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; }
+.rules li:nth-child(4)::before { content: "!"; background: var(--bad); color: #2b0703; font-weight: 700; }
+.rules li:nth-child(5)::before { content: "♥"; background: var(--pop); color: #3a0a26; }
+.rules li b { color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 17px; }
+
 /* Character select */
 .intro { display: grid; gap: 6px; max-width: 70ch; }
 .intro p { color: var(--muted); }
@@ -975,9 +985,20 @@ function viewSelect() {
   </div>`;
   return `<section style="display:grid;gap:18px">
     ${hero}
-    <div class="intro"><h2>Choose your character</h2>
-    <p>Walk across seven skill zones, from Fundamentals Meadow to Launch Tower. Critters stop you with questions, and more hide in tall grass, ponds and trees. Answer right and they let you pass and become your friend, which raises your popularity. Answer wrong and they punch hard: three or four punches and you black out.</p>
-    <p>Friends you've made will sometimes run over and hug you back to health. Black out and you wake up in the Library, where you have to study every question you got wrong before you can head back out.</p></div>
+    <div class="rules">
+      <h2>How to play</h2>
+      <ul>
+        <li><b>Explore the AI world!</b> Roam seven wild zones, from Fundamentals Meadow all the way to the mighty Launch Tower.</li>
+        <li><b>Answer to make friends!</b> Every critter has a question for you. Nail it and they let you pass, join your crew and send your popularity soaring!</li>
+        <li><b>Expect surprises!</b> Critters leap out of tall grass, splash out of ponds and tumble out of trees. Keep your eyes peeled for the super-rare Glitchling!</li>
+        <li><b>Watch out for punches!</b> Wrong answers make critters angry. Take three or four hits and you're down for the count.</li>
+        <li><b>Your friends have your back!</b> Feeling battered? Your critter pals will race over and hug you back to health.</li>
+        <li><b>Knocked out? Hit the books!</b> You wake up in the Library, study everything you got wrong, then charge back out smarter than ever.</li>
+        <li><b>Unlock the gates!</b> Befriend each zone's guardian to open the next area, and reach 60 popularity to storm Launch Tower.</li>
+        <li><b>Ship it!</b> Win over Scope Creep, the final boss, and launch your AI app to the world!</li>
+      </ul>
+    </div>
+    <div class="intro"><h2>Choose your character</h2></div>
     <div class="chars">${cards}</div></section>`;
 }
 
