@@ -1,0 +1,1106 @@
+<meta charset="utf-8">
+<title>Skill Critters</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: handheld console. Header, HUD strip (health / popularity / friends), then one stage: character pick, the walkable world, a battle, or the ending. */
+:root {
+  --bg: #131a2e;
+  --panel: #1c2442;
+  --panel-2: #26305a;
+  --line: #36427a;
+  --ink: #eef1fb;
+  --muted: #a3acd0;
+  --accent: #ffc65c;
+  --accent-ink: #2a1d00;
+  --good: #5fe0a0;
+  --bad: #ff7a6b;
+  --pop: #ff8fd0;
+  --grid: rgba(255, 255, 255, 0.035);
+  --display: 'Pixelify Sans', 'Courier New', monospace;
+  --body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+body {
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 32px;
+}
+.app { max-width: 1000px; margin: 0 auto; display: grid; gap: 14px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; margin: 0; text-wrap: balance; letter-spacing: 0.01em; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.eyebrow { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.hint { color: var(--muted); font-size: 13px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 30px; color: var(--accent); }
+.brand span { color: var(--muted); font-size: 13px; }
+.btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 600; box-shadow: 0 3px 0 #b8862b; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #b8862b; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); box-shadow: none; padding: 8px 14px; font-size: 14px; }
+.btn.ghost.warn { color: var(--bad); border-color: var(--bad); }
+
+/* HUD */
+.hud { display: grid; grid-template-columns: auto repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.who { display: flex; gap: 10px; align-items: center; }
+.who svg { width: 44px; height: 44px; }
+.who b { font-family: var(--display); font-size: 18px; font-weight: 500; display: block; line-height: 1.1; }
+.who span { font-size: 12px; color: var(--muted); }
+.meter { display: grid; gap: 4px; min-width: 0; }
+.meter .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.bar { position: relative; height: 12px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); overflow: visible; }
+.bar i { display: block; height: 100%; border-radius: 6px; background: var(--good); transition: width .45s ease, background-color .3s; }
+.bar i.mid { background: var(--accent); }
+.bar i.low { background: var(--bad); }
+.bar.pop i { background: var(--pop); }
+.bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); opacity: .7; }
+.friends { display: grid; gap: 4px; min-width: 0; }
+.friends .icons { display: flex; flex-wrap: wrap; gap: 2px; min-height: 22px; }
+.friends .icons svg { width: 22px; height: 22px; }
+
+/* World */
+.world { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px; display: grid; gap: 10px; }
+.canvas-wrap { overflow: hidden; border-radius: 8px; line-height: 0; }
+canvas { width: 100%; height: auto; display: block; background: #2f7a3a; }
+.under { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.msg { background: var(--panel-2); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px; font-size: 14px; min-height: 44px; }
+.dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 40px); gap: 4px; }
+.dpad button { background: var(--panel-2); border: 2px solid var(--line); border-radius: 8px; font-size: 16px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dpad button:active { border-color: var(--accent); }
+.dpad .u { grid-column: 2; grid-row: 1; }
+.dpad .l { grid-column: 1; grid-row: 2; }
+.dpad .d { grid-column: 2; grid-row: 2; }
+.dpad .r { grid-column: 3; grid-row: 2; }
+
+/* Character select */
+.intro { display: grid; gap: 6px; max-width: 70ch; }
+.intro h2 { font-size: 26px; }
+.intro p { color: var(--muted); }
+.chars { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.char { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 10px; align-content: start; }
+.char .art { width: 120px; height: 120px; margin: 0 auto; }
+.char h3 { font-size: 24px; }
+.char p { color: var(--muted); font-size: 14px; }
+.perk { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.perk b { color: var(--accent); font-weight: 600; }
+
+/* Battle */
+.battle { display: grid; gap: 14px; }
+.arena { position: relative; border: 2px solid var(--line); border-radius: 14px; padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "finfo fspr" "mspr minfo"; gap: 10px 16px; align-items: center;
+  background: linear-gradient(180deg, #2a5a8a 0%, #3f7fb0 42%, #6cb46a 42%, #4f9a48 100%); overflow: hidden; }
+.arena::after { content: ""; position: absolute; inset: 0; background: #ff3b3b; opacity: 0; pointer-events: none; }
+.arena.punch::after { animation: flash .5s ease-out; }
+@keyframes flash { 0% { opacity: .45; } 100% { opacity: 0; } }
+.finfo { grid-area: finfo; } .fspr { grid-area: fspr; justify-self: center; } .mspr { grid-area: mspr; justify-self: center; } .minfo { grid-area: minfo; }
+.spr { position: relative; width: clamp(96px, 20vw, 150px); }
+.spr::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -2px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, .25); }
+.spr svg { position: relative; width: 100%; height: auto; display: block; animation: bob 2.4s ease-in-out infinite; }
+.punch .fspr svg { animation: lunge .5s ease-in-out; }
+.punch .mspr svg { animation: shake .5s ease-in-out .15s; }
+.friend .fspr svg { animation: hop .7s ease-in-out 2; }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+@keyframes lunge { 40% { transform: translate(-40%, 30%) scale(1.1); } }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(4px); } }
+@keyframes hop { 50% { transform: translateY(-14px); } }
+.pow { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(0); font-family: var(--display); font-weight: 700; font-size: 28px; color: #2a1d00; background: var(--accent); padding: 4px 12px; border-radius: 10px; border: 3px solid #2a1d00; z-index: 2; pointer-events: none; }
+.punch .pow { animation: pow .9s ease-out; }
+@keyframes pow { 0% { transform: translate(-50%, -50%) scale(0) rotate(-12deg); } 30% { transform: translate(-50%, -50%) scale(1.15) rotate(-6deg); } 70% { transform: translate(-50%, -50%) scale(1) rotate(-6deg); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1) rotate(-6deg); opacity: 0; } }
+.hearts { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-size: 26px; color: var(--pop); opacity: 0; z-index: 2; pointer-events: none; }
+.friend .hearts { animation: float 1.4s ease-out; }
+@keyframes float { 0% { opacity: 0; transform: translate(-50%, 10px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -40px); } }
+.infobox { background: rgba(19, 26, 46, .9); border: 2px solid var(--line); border-radius: 12px; padding: 10px 14px; display: grid; gap: 6px; }
+.infobox .nm { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.infobox h3 { font-size: 20px; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-family: var(--mono); font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+.tag.angry { background: var(--bad); color: #2b0703; }
+.tag.calm { background: var(--good); color: #0c2a1b; }
+.tag.boss { background: var(--accent); color: var(--accent-ink); }
+.trust { font-size: 18px; letter-spacing: 2px; color: var(--pop); }
+.trust span { color: var(--line); }
+
+.dialog { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; }
+.dialog .say { font-size: 17px; max-width: 70ch; }
+.question { font-size: 18px; font-weight: 500; max-width: 65ch; }
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.opt { text-align: left; background: var(--panel-2); border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: start; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt:disabled { opacity: .3; cursor: default; }
+.opt .k { font-family: var(--mono); color: var(--muted); font-size: 13px; padding-top: 2px; }
+.feedback { border-radius: 10px; padding: 12px 14px; font-size: 14px; background: var(--panel-2); border-left: 4px solid var(--good); max-width: 75ch; display: grid; gap: 4px; }
+.feedback.no { border-left-color: var(--bad); }
+.feedback b { font-size: 16px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+.arena.hab-water { background: linear-gradient(180deg, #2a5a8a 0%, #3f7fb0 42%, #3a86d0 42%, #2a64a8 100%); }
+.arena.hab-tree { background: linear-gradient(180deg, #24493a 0%, #2f6a4a 42%, #3f7a3a 42%, #2f5f2c 100%); }
+.arena.hab-rare { background: linear-gradient(180deg, #2a1f5a 0%, #4a2f8a 42%, #6a3fa0 42%, #3a2470 100%); }
+
+/* Library */
+.library { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; }
+.shelf { height: 28px; border-radius: 6px 6px 0 0; border-bottom: 6px solid #6b4a2b;
+  background: repeating-linear-gradient(90deg, #b5473a 0 14px, #e9b44c 14px 24px, #4a7fc4 24px 40px, #6cbf9c 40px 50px, #8a5fbf 50px 66px, #2b3150 66px 69px); }
+.lib-head { display: grid; gap: 6px; max-width: 70ch; }
+.lib-head h2 { font-size: 26px; }
+.lib-head p { color: var(--muted); }
+.chip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12px; color: var(--muted); }
+.lib-grid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.docs { display: grid; gap: 8px; }
+.doc { text-align: left; background: var(--panel-2); border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; font-size: 14px; }
+.doc:hover { border-color: var(--accent); }
+.doc.on { border-color: var(--accent); }
+.doc .st { font-family: var(--mono); font-size: 11px; color: var(--bad); }
+.doc.done .st { color: var(--good); }
+.reader { background: #f3ead6; color: #2a2418; border-radius: 10px; padding: 20px 22px; display: grid; gap: 12px; max-width: 70ch; box-shadow: inset 0 0 0 1px #d9c9a3, 0 6px 0 #c9b78f; }
+.reader h3 { font-size: 22px; color: #2a2418; }
+.reader .eyebrow { color: #7a6a48; }
+.reader .ans { background: #e5d7b5; border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.reader .note-sm { color: #7a6a48; font-size: 13px; }
+@media (max-width: 720px) { .lib-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ending */
+.ending { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 18px; }
+.ending h2 { font-size: 40px; color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--panel-2); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.stat .v { font-family: var(--mono); font-size: 26px; }
+.dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.dex div { background: var(--panel-2); border-radius: 10px; padding: 8px; text-align: center; font-size: 12px; display: grid; gap: 2px; justify-items: center; }
+.dex svg { width: 56px; height: 56px; }
+.dex .miss { color: var(--muted); }
+
+@media (max-width: 820px) {
+  .hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .who { grid-column: 1 / -1; }
+  .friends { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .opts { grid-template-columns: minmax(0, 1fr); }
+  .under { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .brand h1 { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spr svg, .punch .fspr svg, .punch .mspr svg, .friend .fspr svg, .punch .pow, .friend .hearts, .arena.punch::after { animation: none; }
+  .bar i { transition: none; }
+}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><h1>Skill Critters</h1><span>Make friends with AI-skill critters. Get popular. Ship the app.</span></div>
+    <div id="topRight"></div>
+  </header>
+  <div id="hud"></div>
+  <section class="world" id="world" hidden>
+    <div class="canvas-wrap"><canvas id="cv" width="960" height="640" aria-label="Game world. Use arrow keys or WASD to walk."></canvas></div>
+    <div class="under">
+      <div class="msg" id="msg" role="status"></div>
+      <div class="dpad" aria-label="Move">
+        <button class="u" data-dir="up" aria-label="Up">▲</button>
+        <button class="l" data-dir="left" aria-label="Left">◀</button>
+        <button class="d" data-dir="down" aria-label="Down">▼</button>
+        <button class="r" data-dir="right" aria-label="Right">▶</button>
+      </div>
+    </div>
+  </section>
+  <main id="panel"></main>
+</div>
+
+<script>
+/* ================= DATA ================= */
+const CHARS = {
+  eng: { id: 'eng', name: 'Kristian', role: 'Software Engineer', blurb: 'Ships fast and can take a hit.',
+    perk: ['Thick skin', '130 max health, so one extra punch before blacking out.'],
+    look: { shirt: '#5aa9ff', hair: '#2b2b2b', skin: '#e0ac7e', acc: 'headphones' } },
+  res: { id: 'res', name: 'Vivek', role: 'Researcher', blurb: 'Knows the papers and can narrow down a tough question.',
+    perk: ['50/50 hints', 'Three times per game, remove two wrong answers.'],
+    look: { shirt: '#b48cff', hair: '#5a3a22', skin: '#c68a5e', acc: 'glasses' } },
+  fnd: { id: 'fnd', name: 'Andrew', role: 'Founder', blurb: 'Everyone wants to be on the team.',
+    perk: ['Charisma', '+50% popularity from every new friend.'],
+    look: { shirt: '#ff9f5a', hair: '#e8c15a', skin: '#f1c9a5', acc: 'tie' } }
+};
+
+const ZONES = [
+  { id: 'fund', name: 'Fundamentals Meadow', x1: 1, y1: 10, x2: 8, y2: 18, ground: '#7cc46a', shade: '#6ab359' },
+  { id: 'prompt', name: 'Prompt Plaza', x1: 1, y1: 1, x2: 8, y2: 8, ground: '#86c98a', shade: '#72b777' },
+  { id: 'rag', name: 'Retrieval Library', x1: 10, y1: 10, x2: 17, y2: 18, ground: '#a3c46a', shade: '#90b259' },
+  { id: 'agents', name: 'Agent Workshop', x1: 10, y1: 1, x2: 17, y2: 8, ground: '#6cbf9c', shade: '#5aac8a' },
+  { id: 'evals', name: 'Eval Lab', x1: 19, y1: 1, x2: 24, y2: 8, ground: '#8cc7b4', shade: '#79b5a2' },
+  { id: 'deploy', name: 'Deploy Docks', x1: 19, y1: 10, x2: 24, y2: 18, ground: '#b5c46a', shade: '#a2b259' },
+  { id: 'launch', name: 'Launch Tower', x1: 26, y1: 1, x2: 28, y2: 18, ground: '#8a85ad', shade: '#7f7aa3' }
+];
+
+const GUARDIANS = [
+  { id: 'g-fund', zone: 'fund', x: 4, y: 12, need: 2, name: 'Segfaultle', taunt: 'It crawled out of an unchecked pointer.', art: { body: '#8a93a8', belly: '#d2d7e2', shape: 'blob', acc: 'spikes' } },
+  { id: 'g-prompt', zone: 'prompt', x: 6, y: 4, need: 2, name: 'Injectra', taunt: 'It hides new orders inside harmless-looking emails.', art: { body: '#ff5d8f', belly: '#ffd0de', shape: 'round', acc: 'horns' } },
+  { id: 'g-rag', zone: 'rag', x: 13, y: 12, need: 2, name: 'Hallucinox', taunt: 'It cites papers that do not exist.', art: { body: '#3fc6b8', belly: '#c9f3ee', shape: 'blob', acc: 'antenna' } },
+  { id: 'g-agents', zone: 'agents', x: 15, y: 4, need: 2, name: 'Loopwyrm', taunt: 'It has called the same tool 40 times.', art: { body: '#9bd35a', belly: '#e4f6cc', shape: 'square', acc: 'antenna' } },
+  { id: 'g-evals', zone: 'evals', x: 22, y: 4, need: 2, name: 'Overfitter', taunt: 'It aces every example it has already seen.', art: { body: '#f2d14b', belly: '#fff5c7', shape: 'tri', acc: 'horns' } },
+  { id: 'g-deploy', zone: 'deploy', x: 22, y: 14, need: 2, name: 'Costzilla', taunt: 'It ran your API bill up overnight.', art: { body: '#e0603f', belly: '#ffd5c9', shape: 'blob', acc: 'spikes' } },
+  { id: 'g-launch', zone: 'launch', x: 27, y: 9, need: 3, boss: true, name: 'Scope Creep', taunt: 'Just one more feature before launch?', art: { body: '#6c5ce7', belly: '#d8d3ff', shape: 'round', acc: 'crown' } }
+];
+
+const WILD = {
+  fund: [{ id: 'w-bytebun', name: 'Bytebun', art: { body: '#f6a6c1', belly: '#ffe3ee', shape: 'round', acc: 'antenna' } },
+         { id: 'w-gitto', name: 'Gitto', art: { body: '#f08a4b', belly: '#ffd9c2', shape: 'square', acc: 'none' } }],
+  prompt: [{ id: 'w-promptlet', name: 'Promptlet', art: { body: '#7fd1ff', belly: '#dff3ff', shape: 'tri', acc: 'none' } },
+           { id: 'w-fewshot', name: 'Fewshot', art: { body: '#ffd166', belly: '#fff1c9', shape: 'blob', acc: 'antenna' } }],
+  rag: [{ id: 'w-chunkling', name: 'Chunkling', art: { body: '#a0e7a0', belly: '#e6fae6', shape: 'square', acc: 'none' } },
+        { id: 'w-vectoroo', name: 'Vectoroo', art: { body: '#ff8fab', belly: '#ffe0e8', shape: 'tri', acc: 'antenna' } }],
+  agents: [{ id: 'w-toolbit', name: 'Toolbit', art: { body: '#9ad0ec', belly: '#e2f3fb', shape: 'square', acc: 'brackets' } },
+           { id: 'w-diffy', name: 'Diffy', art: { body: '#c3a6ff', belly: '#eee5ff', shape: 'blob', acc: 'none' } }],
+  evals: [{ id: 'w-rubrik', name: 'Rubrik', art: { body: '#ffb3c6', belly: '#ffe6ed', shape: 'square', acc: 'glasses' } },
+          { id: 'w-benchling', name: 'Benchling', art: { body: '#8fe3cf', belly: '#dcf8f1', shape: 'round', acc: 'antenna' } }],
+  deploy: [{ id: 'w-cachet', name: 'Cachet', art: { body: '#ffd6a5', belly: '#fff0dc', shape: 'round', acc: 'none' } },
+           { id: 'w-latencat', name: 'Latencat', art: { body: '#b8c0ff', belly: '#e8ebff', shape: 'tri', acc: 'horns' } }]
+};
+
+// Surprise critters that are not tied to one zone. They ask about the zone you are standing in.
+const HABITAT = {
+  water: [{ id: 'h-splashbyte', name: 'Splashbyte', art: { body: '#4fb3ff', belly: '#d6efff', shape: 'round', acc: 'fin' } },
+          { id: 'h-puddlepy', name: 'Puddlepy', art: { body: '#5ad1e6', belly: '#d8f6fb', shape: 'blob', acc: 'fin' } },
+          { id: 'h-streamlet', name: 'Streamlet', art: { body: '#7a9cff', belly: '#e0e7ff', shape: 'tri', acc: 'fin' } },
+          { id: 'h-floatling', name: 'Floatling', art: { body: '#9fe0ff', belly: '#e9f8ff', shape: 'round', acc: 'antenna' } }],
+  tree: [{ id: 'h-branchling', name: 'Branchling', art: { body: '#8bc34a', belly: '#e2f2cf', shape: 'square', acc: 'leaf' } },
+         { id: 'h-leafnode', name: 'Leafnode', art: { body: '#a5d66b', belly: '#eaf6d9', shape: 'round', acc: 'leaf' } },
+         { id: 'h-rootle', name: 'Rootle', art: { body: '#b08968', belly: '#efe0d2', shape: 'blob', acc: 'leaf' } },
+         { id: 'h-forkit', name: 'Forkit', art: { body: '#c5a46d', belly: '#f3e6cc', shape: 'tri', acc: 'leaf' } }],
+  rare: [{ id: 'h-glitchling', name: 'Glitchling', gain: 20, art: { body: '#ff6bd6', belly: '#ffd6f5', shape: 'blob', acc: 'sparkle' } }]
+};
+const ODDS = { grass: 0.16, water: 0.12, tree: 0.2, rare: 0.012, hug: 0.3 };
+
+// Short primers the Library shows at the top of each study document.
+const ZONE_NOTES = {
+  fund: 'Software fundamentals are the base every AI app stands on: version control, testing, data structures and how the web talks over HTTP. AI features are still software, so they break in the same ways.',
+  prompt: 'Prompting is how you tell a model what to do. A clear system prompt, a few good examples and a request for structured output go a long way. Anything the model reads from outside is data, not instructions.',
+  rag: 'Retrieval-Augmented Generation finds relevant documents and hands them to the model so it answers from real sources. Embeddings, chunking and a fresh index decide how good those sources are.',
+  agents: 'An agent is a model in a loop: it picks a tool, your code runs it, the result goes back, and it decides again. Give agents tests, step limits and narrow permissions.',
+  evals: 'Evals are repeatable tests for model output. They turn "seems better" into a number, catch regressions and keep you honest with a held-out set.',
+  deploy: 'Running AI in production means keeping keys on the server, streaming for speed, handling rate limits, caching repeated prompts and logging what happens.',
+  launch: 'Launching is the start, not the end. Ship a narrow v1 that works reliably, put guardrails around it, monitor quality and cost, and turn every real failure into a test case.'
+};
+
+// The Library building in Fundamentals Meadow. You wake up here after blacking out.
+const LIB = { x: 6, y: 10, w: 2, h: 2, door: { x: 6, y: 11 }, exit: { x: 6, y: 12 } };
+const PONDS = [[1, 14, 2, 15], [6, 1, 7, 2], [23, 11, 24, 12]];
+
+// [x, y, required guardian zones, destination zone, popularity needed]
+const GATES = [
+  { x: 4, y: 9, req: ['fund'], to: 'prompt' }, { x: 9, y: 14, req: ['fund'], to: 'rag' },
+  { x: 9, y: 4, req: ['prompt', 'rag'], to: 'agents' }, { x: 13, y: 9, req: ['prompt', 'rag'], to: 'agents' },
+  { x: 18, y: 4, req: ['agents'], to: 'evals' }, { x: 18, y: 14, req: ['agents'], to: 'deploy' },
+  { x: 25, y: 4, req: ['evals', 'deploy'], to: 'launch', pop: 60 }, { x: 25, y: 14, req: ['evals', 'deploy'], to: 'launch', pop: 60 }
+];
+const GRASS = [[6,16,8,18],[1,10,2,12],[1,1,3,3],[6,6,8,8],[15,16,17,18],[10,10,11,11],[15,6,17,8],[10,1,11,2],[19,6,20,8],[23,1,24,2],[22,16,24,18],[19,10,20,11]];
+const PATHS = [[2,17,4,17],[4,17,4,10],[4,14,8,14],[4,13,6,13],[6,12,6,13],[4,8,4,4],[4,4,8,4],[10,14,17,14],[13,14,13,10],[13,8,13,4],[10,4,17,4],[19,4,24,4],[19,14,24,14],[26,4,27,4],[27,4,27,14],[26,14,27,14]];
+const TREES = [[2,6],[16,12],[11,16],[23,10],[24,7],[16,1]];
+const HEALS = [[1,17],[11,7],[20,17],[26,17]];
+const START = { x: 2, y: 17 };
+const COLS = 30, ROWS = 20, T = 32, LAUNCH_POP = 60;
+
+// Each question: a[0] is the right answer. Options are shuffled when asked.
+const QUESTIONS = {
+  fund: [
+    { q: 'What does a unit test check?', a: ['One small piece of code in isolation', 'The whole app running in production', 'How fast the servers respond', 'Whether the UI looks right'], ex: 'Unit tests pin down one function or component, so a failure points straight at the cause.' },
+    { q: 'On average, how long does it take to look up a key in a hash map?', a: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'], ex: 'Hashing jumps straight to the right bucket, so lookups take constant time on average.' },
+    { q: 'Which git command creates a new branch and switches to it?', a: ['git switch -c feature', 'git merge feature', 'git push feature', 'git stash feature'], ex: 'git switch -c (or the older git checkout -b) creates the branch and moves you onto it.' },
+    { q: 'An HTTP 404 status means…', a: ['The resource was not found', 'The server crashed', 'You are being rate limited', 'The request succeeded'], ex: '404 is Not Found. 5xx codes are server errors, 429 is rate limiting and 200 is success.' },
+    { q: 'What does DRY stand for?', a: ['Don’t Repeat Yourself', 'Debug, Refactor, Yield', 'Deploy Release Yearly', 'Data Requires YAML'], ex: 'Keep one source of truth for each piece of logic so a fix only has to happen once.' },
+    { q: 'A race condition happens when…', a: ['The result depends on the timing of concurrent operations', 'Two developers race to merge first', 'Code runs too fast to log', 'A loop never ends'], ex: 'When two threads or requests touch shared state, the order they run in can change the result.' }
+  ],
+  prompt: [
+    { q: 'Putting a few input → output examples in your prompt is called…', a: ['Few-shot prompting', 'Fine-tuning', 'Distillation', 'Quantization'], ex: 'Examples in the prompt steer the model without changing its weights. Fine-tuning changes the weights.' },
+    { q: 'Lowering the temperature usually makes model output…', a: ['More focused and repeatable', 'More creative and varied', 'Longer', 'Cheaper per token'], ex: 'Low temperature favours the most likely tokens, so answers vary less from run to run.' },
+    { q: 'What is a system prompt for?', a: ['Setting the role, rules and context for the whole conversation', 'Storing the user’s password', 'Choosing which GPU runs the model', 'Logging errors'], ex: 'The system prompt frames every turn: who the model is and what it should and should not do.' },
+    { q: 'Prompt injection is when…', a: ['Untrusted text contains instructions that try to override yours', 'You add too many examples', 'The prompt is too long to fit', 'The model answers in the wrong language'], ex: 'Web pages, emails and files the model reads can carry hostile instructions. Treat them as data.' },
+    { q: 'Asking a model to reason step by step before answering is called…', a: ['Chain-of-thought prompting', 'Zero-shot classification', 'Beam search', 'Tokenization'], ex: 'Working through the steps first often improves answers on multi-step problems.' },
+    { q: 'Which output is easiest for your code to parse reliably?', a: ['Structured output, such as JSON that follows a schema', 'A long paragraph', 'A poem', 'Whatever the model prefers'], ex: 'A schema gives your code a predictable shape to read and validate.' }
+  ],
+  rag: [
+    { q: 'RAG stands for…', a: ['Retrieval-Augmented Generation', 'Random Answer Generator', 'Recursive Attention Graph', 'Rapid API Gateway'], ex: 'Retrieve relevant documents first, then have the model answer using them.' },
+    { q: 'Embeddings let you…', a: ['Find text with similar meaning by comparing vectors', 'Compress images', 'Encrypt documents', 'Train a model from scratch'], ex: 'Text becomes a vector and nearby vectors mean similar things, so search works on meaning instead of exact words.' },
+    { q: 'Why split documents into chunks before indexing them?', a: ['So retrieved pieces are focused and fit in the context window', 'To make the files smaller on disk', 'Because models cannot read PDFs', 'To hide them from users'], ex: 'Smaller, focused chunks match specific questions better and leave room in the prompt.' },
+    { q: 'A common way to score how similar two embeddings are:', a: ['Cosine similarity', 'Byte count', 'Alphabetical order', 'File timestamp'], ex: 'Cosine similarity compares the angle between two vectors. Closer to 1 means more similar.' },
+    { q: 'A vector database is mainly used to…', a: ['Store embeddings and search them by similarity', 'Store passwords', 'Render web pages', 'Train models'], ex: 'It finds the stored vectors closest to your query vector, quickly, even across millions of items.' },
+    { q: 'Your RAG app keeps answering from outdated docs. The likely fix?', a: ['Re-index the documents when they change', 'Raise the temperature', 'Write a longer system prompt', 'Turn off retrieval'], ex: 'Retrieval can only return what is in the index, so keep the index in sync with the source.' }
+  ],
+  agents: [
+    { q: 'The core loop of an AI agent is…', a: ['The model picks an action, a tool runs, the result goes back to the model, repeat', 'The model answers once and stops', 'A human types every command', 'The model retrains itself after every step'], ex: 'Agents act in a loop: decide, call a tool, look at the result, decide again until the task is done.' },
+    { q: 'With tool use (function calling), who actually runs the function?', a: ['Your code, using the structured call the model outputs', 'The model, inside its weights', 'The user, by hand', 'Nobody. It is simulated'], ex: 'The model asks for a call with arguments. Your application runs it and sends back the result.' },
+    { q: 'The best guardrail for a coding agent editing your repo?', a: ['Give it tests to run and review its diffs', 'Let it push to main unreviewed', 'Turn off version control', 'Give it your production passwords'], ex: 'Tests give the agent fast feedback, and reviewing diffs keeps a human in charge of what ships.' },
+    { q: 'MCP (Model Context Protocol) is…', a: ['An open standard for connecting AI apps to tools and data', 'A GPU driver', 'A prompt template', 'A neural network layer'], ex: 'MCP gives tools and data sources one standard interface that many AI apps can plug into.' },
+    { q: 'An agent keeps calling the same tool over and over. A good safeguard is…', a: ['A maximum step count and a clear stop condition', 'More GPUs', 'A higher temperature', 'Removing every tool'], ex: 'Budgets and stop conditions keep a stuck agent from looping forever.' },
+    { q: 'Why give an agent narrowly scoped permissions?', a: ['To limit the damage if it does the wrong thing', 'To make it run faster', 'So it uses fewer tokens', 'Because agents cannot read broad permissions'], ex: 'Least privilege means a mistake or an injected instruction can only reach what the task needs.' }
+  ],
+  evals: [
+    { q: 'An eval is…', a: ['A repeatable test set that measures output quality', 'A one-off demo for investors', 'A kind of model weight', 'A billing report'], ex: 'Evals turn “seems better” into a number you can track every time you change the prompt or model.' },
+    { q: 'LLM-as-a-judge means…', a: ['Using a model to grade outputs against a rubric', 'Letting the model choose its own training data', 'A model that writes legal contracts', 'Asking users to rate every response'], ex: 'A judge model makes grading scale. Check it against some human labels before you trust its scores.' },
+    { q: 'Why keep a held-out test set that you never tune on?', a: ['To catch overfitting to the examples you iterated on', 'To save storage', 'Because the model cannot read it', 'To make evals run faster'], ex: 'If you tune and test on the same examples, scores go up while real quality may not.' },
+    { q: 'A new prompt raises the average score but breaks 3 cases that used to pass. That is a…', a: ['Regression', 'Hallucination', 'Token limit', 'Cold start'], ex: 'Track results per case, not only the average, so regressions show up before release.' },
+    { q: 'Precision measures…', a: ['Of the items you flagged, how many were actually right', 'Of all the right items, how many you found', 'How fast the model runs', 'How many tokens were used'], ex: 'Precision is about false alarms. Recall is about what you missed.' },
+    { q: 'An A/B test in production compares…', a: ['Two versions with real users to see which does better', 'Two GPUs', 'Two programming languages', 'The A and B grades on a rubric'], ex: 'Split real traffic between versions and compare the metrics you care about.' }
+  ],
+  deploy: [
+    { q: 'Where should your model API key live?', a: ['On the server, in a secret store or environment variable', 'In the frontend JavaScript', 'In the page URL', 'In a public README'], ex: 'Anything shipped to the browser can be read by users. Keep keys on the server.' },
+    { q: 'Streaming the response mainly improves…', a: ['How soon the user sees the first words', 'Answer accuracy', 'Total token cost', 'Model size'], ex: 'Streaming cuts time to first token, so the app feels faster even if the full answer takes as long.' },
+    { q: 'Your API calls start returning HTTP 429. What should you do?', a: ['Retry with exponential backoff', 'Retry instantly in a tight loop', 'Switch off logging', 'Delete the user’s data'], ex: '429 means you are rate limited. Wait longer before each retry and add a little randomness.' },
+    { q: 'Prompt caching helps by…', a: ['Reusing a repeated prompt prefix to cut cost and latency', 'Saving every answer forever', 'Making the model smarter', 'Encrypting the prompt'], ex: 'Long system prompts and documents that repeat across calls can be cached instead of processed again.' },
+    { q: 'Logging prompts and responses (with care for privacy) helps you…', a: ['Debug failures and build eval sets from real usage', 'Make the model smarter automatically', 'Stop paying for tokens', 'Skip testing'], ex: 'Real traffic shows the failures your test set missed.' },
+    { q: 'A fallback model is useful when…', a: ['The main model is down or too slow', 'You want more hallucinations', 'The user is offline', 'You have no API key'], ex: 'A fallback keeps the app answering during outages and slow periods.' }
+  ],
+  launch: [
+    { q: 'After launch, what should you monitor?', a: ['Quality, latency, cost and user feedback', 'Only server uptime', 'Nothing. It shipped', 'Only the number of signups'], ex: 'AI apps can get worse quietly. Watch output quality alongside the usual ops numbers.' },
+    { q: 'Guardrails in an AI app are…', a: ['Checks on inputs and outputs that block unsafe or off-topic content', 'Faster GPUs', 'A pricing plan', 'The app’s colour scheme'], ex: 'Guardrails sit around the model and catch bad inputs and outputs before users see them.' },
+    { q: 'A strong v1 of an AI product is usually…', a: ['A narrow use case that works reliably', 'Every feature at once', 'A demo that only works on stage', 'Whatever the biggest model can do'], ex: 'Ship something small that works every time, then widen it based on real usage and evals.' },
+    { q: 'A user reports a wrong answer. Best first step?', a: ['Add it to your eval set, then fix it and re-run evals', 'Change the prompt and ship right away', 'Ignore it. It is one user', 'Switch to a bigger model'], ex: 'Every real failure is a free test case. Capture it so the fix stays fixed.' },
+    { q: 'Red-teaming before launch means…', a: ['Trying hard to make the app fail or misbehave', 'Painting the UI red', 'Hiring a sales team', 'Deleting old logs'], ex: 'Attack your own app first so users and bad actors don’t find the holes for you.' },
+    { q: 'A good launch metric for an AI support bot:', a: ['Share of issues resolved without a human, with quality checks', 'Number of tokens generated', 'Average answer length', 'Number of GPUs used'], ex: 'Measure the outcome users care about, and check quality so the number can’t be gamed.' }
+  ]
+};
+
+const POP_GAIN = { wild: 8, guardian: 15, boss: 25 };
+// 3–4 wrong answers knock out a 100-health player.
+const PUNCH = { wild: [24, 30], guardian: [28, 34], boss: [32, 38] };
+
+/* ================= HELPERS ================= */
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const zoneById = id => ZONES.find(z => z.id === id);
+const zoneAt = (x, y) => ZONES.find(z => x >= z.x1 && x <= z.x2 && y >= z.y1 && y <= z.y2);
+const ALL_CRITTERS = GUARDIANS.map(g => ({ ...g, kind: g.boss ? 'boss' : 'guardian' }))
+  .concat(Object.entries(WILD).flatMap(([z, list]) => list.map(w => ({ ...w, zone: z, kind: 'wild', need: 1, habitat: 'grass' }))))
+  .concat(Object.entries(HABITAT).flatMap(([h, list]) => list.map(w => ({ ...w, kind: 'wild', need: 1, habitat: h }))));
+const critterById = id => ALL_CRITTERS.find(c => c.id === id);
+const char = () => CHARS[S.char];
+const barCls = (v, max) => v / max <= 0.25 ? 'low' : v / max <= 0.5 ? 'mid' : '';
+
+function critter(art, o = {}) {
+  const face = o.face || 1, dark = '#1a1f33', body = art.body;
+  let s = '';
+  if (art.acc === 'antenna') s += `<g stroke="${body}" stroke-width="4" stroke-linecap="round"><line x1="40" y1="30" x2="30" y2="8"/><line x1="60" y1="30" x2="70" y2="8"/></g><circle cx="30" cy="8" r="5" fill="#ffe27a"/><circle cx="70" cy="8" r="5" fill="#ffe27a"/>`;
+  if (art.acc === 'horns') s += `<path d="M28 36 L22 8 L44 28Z M72 36 L78 8 L56 28Z" fill="#fff0f4" stroke="${dark}" stroke-width="2"/>`;
+  if (art.acc === 'spikes') s += `<path d="M20 44 L26 18 L36 32 L44 10 L54 30 L64 12 L70 32 L82 20 L84 46Z" fill="${art.belly}" stroke="${dark}" stroke-width="2"/>`;
+  if (art.acc === 'crown') s += `<path d="M30 28 L33 6 L43 18 L50 2 L57 18 L67 6 L70 28Z" fill="#ffc65c" stroke="${dark}" stroke-width="2"/>`;
+  if (art.acc === 'fin') s += `<path d="M42 30 L60 4 L66 32Z" fill="${art.belly}" stroke="${dark}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  if (art.acc === 'leaf') s += `<path d="M50 26 L50 14" stroke="${dark}" stroke-width="3"/><path d="M50 16 C42 2 60 -2 68 4 C64 14 58 18 50 16Z" fill="#5fbf4a" stroke="${dark}" stroke-width="2.5"/>`;
+  s += `<ellipse cx="35" cy="91" rx="10" ry="5" fill="${body}" stroke="${dark}" stroke-width="2"/><ellipse cx="65" cy="91" rx="10" ry="5" fill="${body}" stroke="${dark}" stroke-width="2"/>`;
+  const shapes = {
+    round: '<ellipse cx="50" cy="58" rx="36" ry="33"/>',
+    square: '<rect x="16" y="24" width="68" height="66" rx="18"/>',
+    tri: '<path d="M50 12 C58 12 92 76 88 85 C84 93 16 93 12 85 C8 76 42 12 50 12Z"/>',
+    blob: '<path d="M18 70 C8 42 28 20 52 22 C80 24 94 46 86 72 C80 92 28 94 18 70Z"/>'
+  };
+  s += `<g fill="${body}" stroke="${dark}" stroke-width="3">${shapes[art.shape]}</g>`;
+  s += `<ellipse cx="50" cy="70" rx="19" ry="14" fill="${art.belly}"/>`;
+  const px = 2 * face;
+  s += `<circle cx="39" cy="50" r="8" fill="#fff" stroke="${dark}" stroke-width="2"/><circle cx="61" cy="50" r="8" fill="#fff" stroke="${dark}" stroke-width="2"/>`;
+  s += `<circle cx="${39 + px}" cy="51" r="4" fill="${dark}"/><circle cx="${61 + px}" cy="51" r="4" fill="${dark}"/>`;
+  if (o.angry) {
+    s += `<g stroke="${dark}" stroke-width="3" stroke-linecap="round"><line x1="31" y1="39" x2="45" y2="44"/><line x1="69" y1="39" x2="55" y2="44"/></g>`;
+    s += `<path d="M40 66 L45 62 L50 66 L55 62 L60 66" fill="none" stroke="${dark}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  } else {
+    s += `<path d="M43 63 Q50 70 57 63" fill="none" stroke="${dark}" stroke-width="3" stroke-linecap="round"/>`;
+    s += `<ellipse cx="30" cy="60" rx="5" ry="3" fill="#ff9fb8" opacity=".7"/><ellipse cx="70" cy="60" rx="5" ry="3" fill="#ff9fb8" opacity=".7"/>`;
+  }
+  if (art.acc === 'glasses') s += `<g fill="rgba(255,255,255,.18)" stroke="${dark}" stroke-width="3"><circle cx="39" cy="50" r="11"/><circle cx="61" cy="50" r="11"/></g>`;
+  if (art.acc === 'brackets') s += `<text x="50" y="80" text-anchor="middle" font-family="monospace" font-weight="700" font-size="14" fill="${dark}">&lt;/&gt;</text>`;
+  if (art.acc === 'sparkle') s += `<path d="M82 10 L85 19 L94 22 L85 25 L82 34 L79 25 L70 22 L79 19Z" fill="#fff6a8" stroke="${dark}" stroke-width="2"/><path d="M14 24 L16 29 L21 31 L16 33 L14 38 L12 33 L7 31 L12 29Z" fill="#fff6a8" stroke="${dark}" stroke-width="1.5"/>`;
+  return s;
+}
+const critterSVG = (art, o = {}, cls = '') => `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${critter(art, o)}</svg>`;
+
+function person(l) {
+  const dark = '#1a1f33';
+  let s = `<rect x="37" y="70" width="10" height="22" rx="4" fill="#2b3150"/><rect x="53" y="70" width="10" height="22" rx="4" fill="#2b3150"/>`;
+  s += `<rect x="28" y="44" width="44" height="32" rx="12" fill="${l.shirt}" stroke="${dark}" stroke-width="3"/>`;
+  if (l.acc === 'tie') s += `<path d="M47 46 L53 46 L52 50 L55 62 L50 66 L45 62 L48 50Z" fill="#e8344e" stroke="${dark}" stroke-width="1.5"/>`;
+  s += `<circle cx="50" cy="28" r="18" fill="${l.skin}" stroke="${dark}" stroke-width="3"/>`;
+  s += `<path d="M32 27 C30 8 70 8 68 27 C62 18 44 16 32 27Z" fill="${l.hair}" stroke="${dark}" stroke-width="2.5"/>`;
+  s += `<circle cx="45" cy="30" r="2.6" fill="${dark}"/><circle cx="57" cy="30" r="2.6" fill="${dark}"/><path d="M46 37 Q51 41 56 37" fill="none" stroke="${dark}" stroke-width="2" stroke-linecap="round"/>`;
+  if (l.acc === 'glasses') s += `<g fill="none" stroke="${dark}" stroke-width="2.5"><circle cx="45" cy="30" r="6"/><circle cx="57" cy="30" r="6"/><line x1="51" y1="30" x2="51" y2="30"/></g>`;
+  if (l.acc === 'headphones') s += `<path d="M31 28 C31 4 69 4 69 28" fill="none" stroke="${dark}" stroke-width="4"/><rect x="26" y="24" width="9" height="13" rx="3" fill="#ffc65c" stroke="${dark}" stroke-width="2"/><rect x="65" y="24" width="9" height="13" rx="3" fill="#ffc65c" stroke="${dark}" stroke-width="2"/>`;
+  return s;
+}
+const personSVG = (l, cls = '') => `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${person(l)}</svg>`;
+
+/* ================= SOUND (synthesized with Web Audio, no files) ================= */
+const SFX = {
+  ctx: null, master: null, nbuf: null,
+  muted: (() => { try { return localStorage.getItem('sc-muted') === '1'; } catch (e) { return false; } })(),
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0.4; this.master.connect(this.ctx.destination);
+  },
+  setMuted(m) { this.muted = m; try { localStorage.setItem('sc-muted', m ? '1' : '0'); } catch (e) {} },
+  tone(f, d, o = {}) {
+    const c = this.ctx, t = c.currentTime + (o.at || 0);
+    const osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || 'square'; osc.frequency.setValueAtTime(f, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + d);
+    const v = o.vol == null ? 0.15 : o.vol;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    osc.connect(g); g.connect(this.master); osc.start(t); osc.stop(t + d + 0.03);
+  },
+  noise(d, o = {}) {
+    const c = this.ctx, t = c.currentTime + (o.at || 0);
+    if (!this.nbuf) { const n = c.sampleRate; this.nbuf = c.createBuffer(1, n, c.sampleRate); const ch = this.nbuf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; }
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = this.nbuf; f.type = o.ftype || 'lowpass'; f.frequency.value = o.freq || 1200;
+    g.gain.setValueAtTime(o.vol == null ? 0.3 : o.vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t); src.stop(t + d + 0.03);
+  },
+  seq(notes, o = {}) { notes.forEach(([f, at, d]) => this.tone(f, d || 0.1, { ...o, at: (o.at || 0) + at })); },
+  play(name, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const at = delay;
+    switch (name) {
+      case 'select': this.seq([[660, 0, .07], [990, .07, .12]], { at, vol: .12 }); break;
+      case 'step': this.noise(.05, { at, freq: 700 + Math.random() * 300, vol: .07 }); break;
+      case 'grass': this.noise(.09, { at, ftype: 'highpass', freq: 3000, vol: .07 }); break;
+      case 'bump': this.tone(120, .09, { at, type: 'triangle', to: 70, vol: .25 }); break;
+      case 'locked': this.seq([[220, 0, .08], [165, .09, .14]], { at, vol: .1 }); break;
+      case 'encounter': this.seq([[523, 0, .07], [659, .06, .07], [784, .12, .07], [1047, .18, .14]], { at, vol: .11 }); break;
+      case 'guardian': this.seq([[220, 0, .16], [208, .17, .16], [196, .34, .35]], { at, vol: .13, type: 'sawtooth' }); this.tone(55, .8, { at, type: 'triangle', vol: .25 }); break;
+      case 'right': this.seq([[880, 0, .08], [1318, .08, .18]], { at, vol: .12 }); break;
+      case 'friend':
+        this.seq([[523, 0, .1], [659, .08, .1], [784, .16, .1], [1047, .24, .12], [1318, .32, .25]], { at, type: 'triangle', vol: .22 });
+        this.seq([[2093, .45, .25], [2637, .55, .3]], { at, type: 'sine', vol: .08 }); break;
+      case 'unlock': this.seq([[392, 0, .1], [523, .1, .1], [659, .2, .1], [784, .3, .3]], { at, vol: .1 }); break;
+      case 'punch':
+        this.noise(.16, { at, freq: 700, vol: .55 });
+        this.tone(160, .22, { at, type: 'sine', to: 45, vol: .6 });
+        this.tone(900, .05, { at, type: 'square', to: 300, vol: .08 }); break;
+      case 'faint': this.seq([[392, 0, .2], [330, .2, .2], [262, .4, .2], [196, .6, .5]], { at, type: 'triangle', vol: .2 }); break;
+      case 'heal': this.seq([[523, 0, .09], [659, .09, .09], [784, .18, .09], [1047, .27, .3]], { at, type: 'sine', vol: .18 }); break;
+      case 'hint': this.tone(1200, .15, { at, type: 'sine', to: 1900, vol: .12 }); break;
+      case 'run': this.tone(700, .22, { at, type: 'square', to: 180, vol: .08 }); this.noise(.22, { at, ftype: 'highpass', freq: 2500, vol: .08 }); break;
+      case 'splash': this.noise(.35, { at, ftype: 'highpass', freq: 1500, vol: .25 }); this.tone(300, .25, { at, type: 'sine', to: 1100, vol: .15 }); break;
+      case 'rustle': this.noise(.12, { at, ftype: 'bandpass', freq: 2500, vol: .3 }); this.noise(.12, { at: at + .13, ftype: 'bandpass', freq: 2000, vol: .25 }); this.tone(220, .12, { at: at + .28, type: 'triangle', to: 110, vol: .25 }); break;
+      case 'glitch': for (let i = 0; i < 9; i++) this.tone(200 + Math.random() * 1800, .04, { at: at + i * .045, vol: .08 }); break;
+      case 'hug': this.seq([[660, 0, .14], [880, .14, .14], [1100, .28, .35]], { at, type: 'sine', vol: .18 }); break;
+      case 'page': this.noise(.12, { at, ftype: 'highpass', freq: 4000, vol: .14 }); break;
+      case 'victory':
+        this.seq([[523, 0, .12], [523, .14, .12], [523, .28, .12], [659, .42, .3], [587, .74, .14], [659, .9, .14], [784, 1.06, .6]], { at, vol: .13 });
+        this.seq([[262, 0, .4], [330, .42, .3], [392, 1.06, .6]], { at, type: 'triangle', vol: .18 }); break;
+    }
+  }
+};
+
+/* ================= MAP ================= */
+function buildMap() {
+  const m = Array.from({ length: ROWS }, () => Array(COLS).fill('#'));
+  ZONES.forEach(z => { for (let y = z.y1; y <= z.y2; y++) for (let x = z.x1; x <= z.x2; x++) m[y][x] = z.id === 'launch' ? 'F' : '.'; });
+  for (let x = 10; x <= 17; x++) m[9][x] = '~';
+  for (let y = 1; y <= 8; y++) m[y][18] = '~';
+  for (let y = 0; y < ROWS; y++) for (let x = 25; x < COLS; x++) if (!zoneAt(x, y)) m[y][x] = 'W';
+  GRASS.forEach(([x1, y1, x2, y2]) => { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) m[y][x] = ','; });
+  PONDS.forEach(([x1, y1, x2, y2]) => { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) m[y][x] = '~'; });
+  PATHS.forEach(([x1, y1, x2, y2]) => {
+    for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) m[y][x] = '=';
+  });
+  TREES.forEach(([x, y]) => m[y][x] = '#');
+  HEALS.forEach(([x, y]) => m[y][x] = 'H');
+  GATES.forEach(g => m[g.y][g.x] = 'G');
+  for (let y = LIB.y; y < LIB.y + LIB.h; y++) for (let x = LIB.x; x < LIB.x + LIB.w; x++) m[y][x] = 'L';
+  m[LIB.door.y][LIB.door.x] = 'D';
+  return m;
+}
+const MAP = buildMap();
+const gateAt = (x, y) => GATES.find(g => g.x === x && g.y === y);
+const gateOpen = g => g.req.every(z => S.cleared.includes(z)) && (!g.pop || S.pop >= g.pop);
+const guardianAt = (x, y) => GUARDIANS.find(g => g.x === x && g.y === y && !S.friends.includes(g.id));
+const wildLeft = zone => (WILD[zone] || []).filter(w => !S.friends.includes(w.id));
+const habitatLeft = h => HABITAT[h].filter(w => !S.friends.includes(w.id));
+const curZone = () => (zoneAt(S.x, S.y) || {}).id || R.lastZone || 'fund';
+function surprise(h) {
+  const left = habitatLeft(h); if (!left.length) return false;
+  const c = shuffle(left)[0];
+  const zone = h === 'rare' ? shuffle(Object.keys(QUESTIONS))[0] : curZone();
+  startBattle({ ...c, zone, kind: 'wild', need: 1, habitat: h });
+  return true;
+}
+
+/* ================= STATE ================= */
+function fresh() {
+  return { screen: 'select', char: null, x: START.x, y: START.y, dir: 1, hp: 100, maxHp: 100, pop: 0, friends: [], cleared: [],
+    right: 0, asked: 0, faints: 0, punches: 0, hints: 0, respawn: { ...START }, msg: '', battle: null, decks: {}, confirmRestart: false,
+    steps: 0, lastHug: 0, hugs: 0, missedAll: [], pendingRead: [], readKeys: [], docsRead: 0, lib: null };
+}
+let S = fresh();
+const R = { moving: null, held: [], bgKey: null, bg: null, imgs: {}, lastZone: null };
+
+/* ================= ACTIONS ================= */
+const A = {
+  pick(id) {
+    const c = CHARS[id];
+    SFX.init(); SFX.play('select');
+    S.char = id; S.maxHp = id === 'eng' ? 130 : 100; S.hp = S.maxHp; S.hints = id === 'res' ? 3 : 0;
+    S.screen = 'world';
+    S.msg = `Welcome, ${c.name}. Walk with the arrow keys or WASD. Talk to Segfaultle, the guardian of Fundamentals Meadow, to open the gates north and east. Critters hide in tall grass, ponds and trees (try walking into one).`;
+    loadImages(); render();
+  },
+  answer(i) {
+    const b = S.battle; if (!b || b.phase !== 'ask') return;
+    i = Number(i); if (b.hidden.includes(i)) return;
+    b.answered = i; S.asked++;
+    if (i === b.q.c) {
+      S.right++; b.trust++;
+      if (b.trust >= b.need) befriend(); else { SFX.play('right'); b.phase = 'right'; render(); }
+    } else punch();
+  },
+  ask() { nextQuestion(); },
+  hint() {
+    const b = S.battle; if (!b || b.phase !== 'ask' || S.hints <= 0 || b.hidden.length) return;
+    S.hints--; b.hidden = shuffle([0, 1, 2, 3].filter(i => i !== b.q.c)).slice(0, 2); SFX.play('hint'); render();
+  },
+  run() {
+    const b = S.battle; if (!b || !['intro', 'ask', 'wrong', 'right'].includes(b.phase)) return;
+    SFX.play('run');
+    const gone = { grass: 'It wandered off into the grass.', water: 'It splashed back into the water.', tree: 'It climbed back up the tree.', rare: 'It glitched out of existence.' }[b.habitat];
+    S.msg = b.kind === 'wild' ? `You backed away from ${b.name}. ${gone}` : `You backed away. ${b.name} is still guarding the path.`;
+    S.battle = null; S.screen = 'world'; render();
+  },
+  leave() {
+    const b = S.battle; if (!b) return;
+    if (b.phase === 'fainted') {
+      S.faints++; S.pop = Math.max(0, S.pop - 10);
+      S.battle = null; enterLibrary(true); return;
+    } else if (b.phase === 'won') {
+      if (b.kind === 'boss') { SFX.play('victory'); S.battle = null; S.screen = 'end'; render(); return; }
+      S.msg = b.unlockMsg || `${b.name} is now your friend.`;
+    }
+    S.battle = null; S.screen = 'world'; render();
+  },
+  restart() {
+    if (!S.confirmRestart) { S.confirmRestart = true; render(); setTimeout(() => { if (S.confirmRestart) { S.confirmRestart = false; render(); } }, 3000); return; }
+    S = fresh(); R.bgKey = null; R.moving = null; render();
+  },
+  mute() { SFX.init(); SFX.setMuted(!SFX.muted); if (!SFX.muted) SFX.play('select'); renderTop(); },
+  openDoc(k) { if (!S.lib) return; S.lib.open = k; SFX.play('page'); render(); },
+  readDoc(k) {
+    const L = S.lib; if (!L) return;
+    if (!L.read.includes(k)) { L.read.push(k); S.docsRead++; }
+    if (!S.readKeys.includes(k)) S.readKeys.push(k);
+    const next = L.docs.find(x => !L.read.includes(x));
+    if (next) { L.open = next; SFX.play('page'); } else SFX.play('unlock');
+    render();
+  },
+  exitLib() {
+    const L = S.lib; if (!L) return;
+    if (L.forced && L.read.length < L.docs.length) return;
+    S.pendingRead = S.pendingRead.filter(k => !L.read.includes(k));
+    if (L.forced) { S.hp = S.maxHp; S.msg = 'You finished your reading and feel ready again. Health is full. Back out into the world!'; }
+    else S.msg = 'You left the Library.';
+    S.x = LIB.exit.x; S.y = LIB.exit.y; S.dir = 1; S.lib = null; S.screen = 'world'; R.moving = null;
+    SFX.play('select'); render();
+  }
+};
+
+function enterLibrary(forced) {
+  R.held = []; R.moving = null; R.visit = null;
+  const docs = forced ? [...S.pendingRead] : [...S.missedAll];
+  const read = forced ? [] : docs.filter(k => S.readKeys.includes(k));
+  S.lib = { forced, docs, read, open: docs.find(k => !read.includes(k)) || docs[0] || null };
+  S.screen = 'library'; SFX.play(forced ? 'faint' : 'page'); render();
+}
+
+function drawQuestion(zone) {
+  if (!S.decks[zone] || !S.decks[zone].length) S.decks[zone] = shuffle(QUESTIONS[zone].map((_, i) => i));
+  const idx = S.decks[zone].pop(), q = QUESTIONS[zone][idx];
+  const order = shuffle([0, 1, 2, 3]);
+  return { q: q.q, opts: order.map(i => q.a[i]), c: order.indexOf(0), ex: q.ex, zone, key: `${zone}:${idx}` };
+}
+
+function startBattle(c) {
+  R.held = []; R.moving = null;
+  S.battle = { id: c.id, name: c.name, art: c.art, zone: c.zone, kind: c.kind, need: c.need, taunt: c.taunt || '', habitat: c.habitat || 'grass', base: c.gain || 0,
+    trust: 0, angry: false, phase: 'intro', q: null, answered: null, hidden: [], gain: 0, dmg: 0, fx: null, unlockMsg: '' };
+  if (c.kind !== 'wild') SFX.play('guardian');
+  else if (c.habitat === 'water') { SFX.play('splash'); SFX.play('encounter', 0.3); }
+  else if (c.habitat === 'tree') { SFX.play('rustle'); SFX.play('encounter', 0.35); }
+  else if (c.habitat === 'rare') { SFX.play('glitch'); SFX.play('encounter', 0.4); }
+  else SFX.play('encounter');
+  S.screen = 'battle'; render();
+}
+
+function nextQuestion() {
+  const b = S.battle;
+  const zone = b.kind === 'boss' ? (b.trust === 0 ? 'launch' : shuffle(Object.keys(QUESTIONS))[0]) : b.zone;
+  b.q = drawQuestion(zone); b.answered = null; b.hidden = []; b.phase = 'ask'; b.fx = null; render();
+}
+
+function punch() {
+  const b = S.battle, [lo, hi] = PUNCH[b.kind];
+  const d = rand(lo, hi);
+  b.angry = true; b.dmg = d; S.punches++;
+  if (!S.missedAll.includes(b.q.key)) S.missedAll.push(b.q.key);
+  if (!S.pendingRead.includes(b.q.key)) S.pendingRead.push(b.q.key);
+  S.hp = Math.max(0, S.hp - d);
+  b.phase = S.hp <= 0 ? 'fainted' : 'wrong'; b.fx = 'punch';
+  SFX.play('punch'); if (b.phase === 'fainted') SFX.play('faint', 0.45);
+  render(); b.fx = null;
+}
+
+function befriend() {
+  const b = S.battle;
+  const closedBefore = GATES.filter(g => !gateOpen(g));
+  let gain = b.base || POP_GAIN[b.kind];
+  if (b.angry) gain = Math.ceil(gain / 2);
+  if (S.char === 'fnd') gain = Math.round(gain * 1.5);
+  S.pop = Math.min(100, S.pop + gain);
+  if (!S.friends.includes(b.id)) S.friends.push(b.id);
+  if (b.kind !== 'wild' && !S.cleared.includes(b.zone)) S.cleared.push(b.zone);
+  b.gain = gain; b.phase = 'won'; b.fx = 'friend';
+  const opened = [...new Set(closedBefore.filter(gateOpen).map(g => zoneById(g.to).name))];
+  SFX.play('friend'); if (opened.length) SFX.play('unlock', 0.75);
+  if (opened.length) b.unlockMsg = `${b.name} is your friend now. Gates opened to: ${opened.join(', ')}.`;
+  else if (b.kind === 'guardian') {
+    const waiting = GATES.find(g => g.req.includes(b.zone) && !gateOpen(g));
+    if (waiting) {
+      const missing = waiting.req.filter(z => !S.cleared.includes(z));
+      b.unlockMsg = missing.length
+        ? `${b.name} is your friend now. The gate to ${zoneById(waiting.to).name} also needs ${missing.map(z => GUARDIANS.find(g => g.zone === z).name).join(' and ')} as a friend.`
+        : `${b.name} is your friend now. Launch Tower opens once your popularity reaches ${LAUNCH_POP}. Make friends in the tall grass.`;
+    }
+  }
+  render(); b.fx = null;
+}
+
+/* ================= WORLD: movement ================= */
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
+
+function blockedMsg(g) {
+  const missing = g.req.filter(z => !S.cleared.includes(z));
+  const dest = zoneById(g.to).name;
+  if (missing.length) return `This gate to ${dest} is locked. Make friends with ${missing.map(z => { const gd = GUARDIANS.find(x => x.zone === z); return `${gd.name} (${zoneById(z).name})`; }).join(' and ')} first.`;
+  return `${dest} only lets in popular builders. You need ${g.pop} popularity and have ${S.pop}. Make more friends in the tall grass.`;
+}
+
+function tryStep(dir) {
+  const [dx, dy] = DIRS[dir];
+  if (dx) S.dir = dx;
+  const nx = S.x + dx, ny = S.y + dy;
+  if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return;
+  const gd = guardianAt(nx, ny);
+  if (gd) { startBattle({ ...gd, kind: gd.boss ? 'boss' : 'guardian' }); return; }
+  const t = MAP[ny][nx];
+  const now = performance.now(), canBump = now - (R.lastBump || 0) > 350;
+  if (t === 'D') { enterLibrary(false); return; }
+  if (t === '#' || t === '~' || t === 'W' || t === 'L') {
+    if (canBump) {
+      R.lastBump = now; SFX.play('bump');
+      if (t === '#' && Math.random() < ODDS.tree) surprise('tree');
+    }
+    return;
+  }
+  if (t === 'G') { const g = gateAt(nx, ny); if (!gateOpen(g)) { if (canBump) { R.lastBump = now; SFX.play('locked'); } if (S.msg !== blockedMsg(g)) { S.msg = blockedMsg(g); renderMsg(); } return; } }
+  SFX.play(t === ',' ? 'grass' : 'step');
+  S.steps++;
+  R.moving = { fx: S.x, fy: S.y, tx: nx, ty: ny, t0: now };
+  S.x = nx; S.y = ny;
+}
+
+function onArrive() {
+  const t = MAP[S.y][S.x], z = zoneAt(S.x, S.y);
+  if (z && z.id !== R.lastZone) {
+    R.lastZone = z.id;
+    const gd = GUARDIANS.find(g => g.zone === z.id);
+    S.msg = `${z.name}. ${S.friends.includes(gd.id) ? `${gd.name} is already your friend here.` : `Its guardian is ${gd.name}.`}${wildLeft(z.id).length ? ' Wild critters hide in the tall grass.' : ''}`;
+    renderMsg();
+  }
+  if (t === 'H') {
+    if (S.hp < S.maxHp) { S.hp = S.maxHp; SFX.play('heal'); S.msg = 'You rested at the coffee stop. Health is full again.'; renderHud(); renderMsg(); }
+  }
+  if (t === ',' && z && wildLeft(z.id).length && Math.random() < ODDS.grass) {
+    const w = shuffle(wildLeft(z.id))[0];
+    startBattle({ ...w, zone: z.id, kind: 'wild', need: 1, habitat: 'grass' });
+    return;
+  }
+  const nearWater = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (MAP[S.y + dy] || [])[S.x + dx] === '~');
+  if (nearWater && Math.random() < ODDS.water && surprise('water')) return;
+  if (Math.random() < ODDS.rare && surprise('rare')) return;
+  if (!R.visit && S.friends.length && S.hp < S.maxHp && S.steps - S.lastHug >= 8 && Math.random() < ODDS.hug) startVisit();
+}
+
+/* A friend walks over, hugs you and gives some health back. */
+function startVisit() {
+  const id = shuffle(S.friends)[0], c = critterById(id);
+  const amt = c.kind === 'guardian' ? 20 : c.habitat === 'rare' ? 25 : 12;
+  const dirs = [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3]].filter(([dx, dy]) => S.x + dx >= 0 && S.x + dx < COLS && S.y + dy >= 0 && S.y + dy < ROWS);
+  const [dx, dy] = shuffle(dirs)[0];
+  const ex = S.x + Math.sign(dx) * (dx ? 1 : 0), ey = S.y + (dx ? 0 : Math.sign(dy));
+  R.visit = { id, name: c.name, amt, sx: S.x + dx, sy: S.y + dy, ex, ey, t0: performance.now(), healed: false };
+  R.held = [];
+  if (ex !== S.x) S.dir = ex > S.x ? 1 : -1;
+  friendImg(id);
+}
+function friendImg(id) {
+  const k = 'f-' + id;
+  if (!R.imgs[k]) R.imgs[k] = svgImg(critterSVG(critterById(id).art, { face: -1 }));
+  return R.imgs[k];
+}
+
+/* ================= WORLD: drawing ================= */
+function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; }
+
+function drawTile(c, x, y) {
+  const t = MAP[y][x], px = x * T, py = y * T, z = zoneAt(x, y), h = hash(x, y);
+  const ground = z ? z.ground : '#4f9a48', shade = z ? z.shade : '#468a40';
+  const isLaunch = z && z.id === 'launch';
+  const fill = (col) => { c.fillStyle = col; c.fillRect(px, py, T, T); };
+  if (t === '.' || t === 'F' || t === 'L' || t === 'D') {
+    if (isLaunch) { fill((x + y) % 2 ? '#8a85ad' : '#7f7aa3'); return; }
+    fill(ground);
+    if (h % 9 === 0) { c.fillStyle = ['#fff3a8', '#ffc2d6', '#ffffff'][h % 3]; c.beginPath(); c.arc(px + 8 + (h % 16), py + 8 + ((h >> 4) % 16), 2.5, 0, 7); c.fill(); }
+    else if (h % 3 === 0) { c.fillStyle = shade; c.fillRect(px + (h % 24), py + ((h >> 5) % 24), 3, 6); c.fillRect(px + (h % 24) + 4, py + ((h >> 5) % 24) + 2, 3, 4); }
+  } else if (t === ',') {
+    fill(shade);
+    c.fillStyle = '#2f7a3a';
+    for (let i = 0; i < 4; i++) { const bx = px + 4 + i * 7, by = py + 6 + (i % 2) * 12; c.beginPath(); c.moveTo(bx, by + 12); c.lineTo(bx + 3, by); c.lineTo(bx + 6, by + 12); c.fill(); }
+  } else if (t === '=' || t === 'G' || t === 'H') {
+    fill(isLaunch ? '#c0475a' : '#e6cf98');
+    if (!isLaunch && h % 4 === 0) { c.fillStyle = '#cdb47c'; c.fillRect(px + (h % 26), py + ((h >> 3) % 26), 4, 3); }
+    if (t === 'H') {
+      c.fillStyle = '#6b3f2a'; c.beginPath(); c.roundRect(px + 7, py + 9, 16, 16, 3); c.fill();
+      c.fillStyle = '#fff'; c.fillRect(px + 9, py + 11, 12, 4);
+      c.strokeStyle = '#6b3f2a'; c.lineWidth = 3; c.beginPath(); c.arc(px + 24, py + 17, 4, -1.5, 1.5); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(px + 12, py + 7); c.quadraticCurveTo(px + 15, py + 3, px + 13, py); c.moveTo(px + 18, py + 7); c.quadraticCurveTo(px + 21, py + 3, px + 19, py); c.stroke();
+    }
+  } else if (t === '#') {
+    fill('#4f9a48');
+    c.fillStyle = '#6b4a2b'; c.fillRect(px + 13, py + 20, 6, 10);
+    c.fillStyle = '#2f7a3a'; c.beginPath(); c.arc(px + 16, py + 14, 13, 0, 7); c.fill();
+    c.fillStyle = '#3f9a4a'; c.beginPath(); c.arc(px + 12, py + 10, 6, 0, 7); c.fill();
+  } else if (t === '~') {
+    fill('#4a90d9');
+    c.strokeStyle = '#8cc2f2'; c.lineWidth = 2; c.beginPath();
+    const o = (h % 10); c.moveTo(px + 2 + o, py + 12); c.quadraticCurveTo(px + 7 + o, py + 8, px + 12 + o, py + 12); c.stroke();
+  } else if (t === 'W') {
+    fill('#4b4766');
+    c.fillStyle = '#5d5880';
+    c.fillRect(px + 1, py + 1, 14, 14); c.fillRect(px + 17, py + 1, 14, 14); c.fillRect(px + 9, py + 17, 14, 14);
+    c.fillRect(px + 1, py + 17, 6, 14); c.fillRect(px + 25, py + 17, 6, 14);
+  }
+}
+
+function drawGate(c, g) {
+  const px = g.x * T, py = g.y * T;
+  if (gateOpen(g)) return;
+  c.fillStyle = 'rgba(255,198,92,.25)'; c.fillRect(px, py, T, T);
+  c.fillStyle = '#ffc65c';
+  const vertical = MAP[g.y][g.x - 1] === '=' || MAP[g.y][g.x + 1] === '=';
+  for (let i = 0; i < 4; i++) {
+    if (vertical) c.fillRect(px + 3 + i * 8, py + 2, 3, T - 4); else c.fillRect(px + 2, py + 3 + i * 8, T - 4, 3);
+  }
+  c.fillStyle = '#2a1d00'; c.beginPath(); c.roundRect(px + 10, py + 14, 12, 10, 2); c.fill();
+  c.strokeStyle = '#2a1d00'; c.lineWidth = 2.5; c.beginPath(); c.arc(px + 16, py + 14, 4, Math.PI, 0); c.stroke();
+}
+
+function buildBG() {
+  const key = GATES.map(gateOpen).join('');
+  if (R.bgKey === key && R.bg) return;
+  R.bgKey = key;
+  const c = (R.bg = R.bg || document.createElement('canvas')).getContext('2d');
+  R.bg.width = COLS * T; R.bg.height = ROWS * T;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) drawTile(c, x, y);
+  GATES.forEach(g => drawGate(c, g));
+  // Library building
+  const bx = LIB.x * T, by = LIB.y * T, bw = LIB.w * T, bh = LIB.h * T;
+  c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(bx + 4, by + bh - 4, bw, 6);
+  c.fillStyle = '#efe2c4'; c.fillRect(bx + 3, by + 18, bw - 6, bh - 18);
+  c.strokeStyle = '#6b4a2b'; c.lineWidth = 2; c.strokeRect(bx + 3, by + 18, bw - 6, bh - 18);
+  c.fillStyle = '#b5473a'; c.beginPath(); c.moveTo(bx - 3, by + 22); c.lineTo(bx + 8, by + 2); c.lineTo(bx + bw - 8, by + 2); c.lineTo(bx + bw + 3, by + 22); c.closePath(); c.fill();
+  c.strokeStyle = '#7a2a22'; c.stroke();
+  c.fillStyle = '#6b4a2b'; c.beginPath(); c.roundRect(LIB.door.x * T + 9, by + bh - 20, 15, 20, [7, 7, 0, 0]); c.fill();
+  c.fillStyle = '#ffc65c'; c.beginPath(); c.arc(LIB.door.x * T + 20, by + bh - 9, 1.8, 0, 7); c.fill();
+  c.fillStyle = '#7fc4ff'; c.fillRect(bx + bw - 24, by + 30, 14, 12); c.strokeStyle = '#6b4a2b'; c.strokeRect(bx + bw - 24, by + 30, 14, 12);
+  c.fillStyle = '#fff'; c.font = '700 10px "Pixelify Sans", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LIBRARY', bx + bw / 2, by + 13); c.textAlign = 'start';
+  c.font = '600 13px "Pixelify Sans", monospace'; c.textBaseline = 'middle';
+  ZONES.forEach(z => {
+    const label = z.name, w = c.measureText(label).width + 12;
+    const lx = z.id === 'launch' ? z.x1 * T + (3 * T - w) / 2 : z.x1 * T + 4, ly = z.id === 'launch' ? z.y1 * T + 14 : z.y1 * T + 4;
+    c.fillStyle = 'rgba(19,26,46,.82)'; c.beginPath(); c.roundRect(lx, ly - (z.id === 'launch' ? 9 : 0), w, 18, 5); c.fill();
+    c.fillStyle = S.cleared.includes(z.id) ? '#5fe0a0' : '#eef1fb'; c.fillText(label, lx + 6, ly + (z.id === 'launch' ? 0 : 9));
+  });
+}
+
+function svgImg(svg) { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); return i; }
+function loadImages() {
+  if (!S.char) return;
+  R.imgs.player = svgImg(personSVG(char().look));
+  GUARDIANS.forEach(g => { R.imgs[g.id] = svgImg(critterSVG(g.art, { angry: true, face: -1 })); });
+}
+
+function draw(now) {
+  const cv = document.getElementById('cv'), c = cv.getContext('2d');
+  buildBG(); c.drawImage(R.bg, 0, 0);
+  const ents = [];
+  GUARDIANS.forEach(g => { if (!S.friends.includes(g.id)) ents.push({ y: g.y, f: () => {
+    const img = R.imgs[g.id]; const size = g.boss ? 44 : 36, bob = Math.sin(now / 300 + g.x) * 1.5;
+    if (img && img.complete) c.drawImage(img, g.x * T + (T - size) / 2, g.y * T + T - size + bob, size, size);
+    if (Math.abs(g.x - S.x) + Math.abs(g.y - S.y) <= 2) {
+      c.fillStyle = '#fff'; c.beginPath(); c.roundRect(g.x * T + 10, g.y * T - 18 + bob, 12, 16, 4); c.fill();
+      c.fillStyle = '#e8344e'; c.font = '700 14px monospace'; c.textAlign = 'center'; c.fillText('!', g.x * T + 16, g.y * T - 9 + bob); c.textAlign = 'start';
+    }
+  } }); });
+  let px = S.x, py = S.y, walking = false;
+  if (R.moving) {
+    const k = Math.min(1, (now - R.moving.t0) / 140);
+    px = R.moving.fx + (R.moving.tx - R.moving.fx) * k; py = R.moving.fy + (R.moving.ty - R.moving.fy) * k; walking = true;
+    if (k >= 1) { R.moving = null; onArrive(); }
+  }
+  ents.push({ y: py, f: () => {
+    const img = R.imgs.player, size = 40, hop = walking ? -Math.abs(Math.sin(now / 50)) * 3 : 0;
+    if (!img || !img.complete) return;
+    const dx = px * T + (T - size) / 2, dy = py * T + T - size + hop;
+    c.save(); if (S.dir < 0) { c.translate(dx + size, dy); c.scale(-1, 1); c.drawImage(img, 0, 0, size, size); } else c.drawImage(img, dx, dy, size, size); c.restore();
+    if (MAP[Math.round(py)][Math.round(px)] === ',') { c.fillStyle = '#2f7a3a'; for (let i = 0; i < 4; i++) { const bx = px * T + 4 + i * 7, by = py * T + 20; c.beginPath(); c.moveTo(bx, by + 12); c.lineTo(bx + 3, by); c.lineTo(bx + 6, by + 12); c.fill(); } }
+  } });
+  if (R.visit) {
+    const v = R.visit, t = now - v.t0, ease = k => 1 - (1 - k) * (1 - k);
+    let vx, vy, alpha = 1, hop = 0;
+    if (t < 800) { const k = ease(t / 800); vx = v.sx + (v.ex - v.sx) * k; vy = v.sy + (v.ey - v.sy) * k; hop = -Math.abs(Math.sin(t / 60)) * 4; }
+    else if (t < 2000) { vx = v.ex; vy = v.ey; hop = -Math.abs(Math.sin(t / 120)) * 6; }
+    else { const k = Math.min(1, (t - 2000) / 700); vx = v.ex + (v.sx - v.ex) * k; vy = v.ey + (v.sy - v.ey) * k; alpha = 1 - k; }
+    if (t >= 1000 && !v.healed) {
+      v.healed = true; const gain = Math.min(v.amt, S.maxHp - S.hp);
+      S.hp += gain; S.lastHug = S.steps; S.hugs++;
+      S.msg = `${v.name} ran over and gave you a big hug. +${gain} health.`;
+      SFX.play('hug'); renderHud(); renderMsg();
+    }
+    ents.push({ y: vy, f: () => {
+      const img = friendImg(v.id), size = 34;
+      c.save(); c.globalAlpha = alpha;
+      if (img.complete) c.drawImage(img, vx * T + (T - size) / 2, vy * T + T - size + hop, size, size);
+      c.restore();
+    } });
+    if (t >= 800 && t < 2000) {
+      const k = (t - 800) / 1200, mx = (v.ex + px) / 2 * T + T / 2, my = (v.ey + py) / 2 * T - 4 - k * 26;
+      ents.push({ y: 99, f: () => {
+        c.save(); c.globalAlpha = 1 - k; c.fillStyle = '#ff6fb5'; c.font = '700 18px sans-serif'; c.textAlign = 'center';
+        c.fillText('♥', mx, my); c.fillText('♥', mx - 12, my + 10); c.fillText('♥', mx + 12, my + 6); c.restore();
+      } });
+    }
+    if (t > 2700) R.visit = null;
+  }
+  ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+}
+
+function loop(now) {
+  if (S.screen === 'world') {
+    if (!R.moving && !R.visit && R.held.length) tryStep(R.held[R.held.length - 1]);
+    if (S.screen === 'world') draw(now);
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ================= RENDER (HTML) ================= */
+function renderTop() {
+  const mute = `<button class="btn ghost" data-act="mute" aria-pressed="${!SFX.muted}" title="Toggle sound (M)">${SFX.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>`;
+  document.getElementById('topRight').innerHTML = `<div class="actions">${mute}${S.screen === 'select' ? '' :
+    `<button class="btn ghost ${S.confirmRestart ? 'warn' : ''}" data-act="restart">${S.confirmRestart ? 'Click again to restart' : 'Restart'}</button>`}</div>`;
+}
+
+function renderHud() {
+  const el = document.getElementById('hud');
+  if (S.screen === 'select') { el.innerHTML = ''; return; }
+  const c = char();
+  const friendIcons = S.friends.map(id => critterSVG(critterById(id).art)).join('');
+  el.innerHTML = `<div class="hud">
+    <div class="who">${personSVG(c.look)}<div><b>${c.name}</b><span>${c.role}${S.char === 'res' ? ` · ${S.hints} hints` : ''}</span></div></div>
+    <div class="meter"><div class="lbl"><span>Health</span><span class="num">${S.hp} / ${S.maxHp}</span></div><div class="bar"><i class="${barCls(S.hp, S.maxHp)}" style="width:${(S.hp / S.maxHp) * 100}%"></i></div></div>
+    <div class="meter"><div class="lbl"><span>Popularity</span><span class="num">${S.pop} / 100</span></div><div class="bar pop"><i style="width:${S.pop}%"></i><em style="left:${LAUNCH_POP}%" title="Launch Tower needs ${LAUNCH_POP}"></em></div></div>
+    <div class="friends"><div class="lbl eyebrow">Friends ${S.friends.length} / ${ALL_CRITTERS.length}</div><div class="icons">${friendIcons || '<span class="hint">None yet</span>'}</div></div>
+  </div>`;
+}
+function renderMsg() { const m = document.getElementById('msg'); if (m) m.textContent = S.msg; }
+
+function viewSelect() {
+  const cards = Object.values(CHARS).map(c => `<article class="char">
+      ${personSVG(c.look, 'art')}
+      <div><div class="eyebrow">${c.role}</div><h3>${c.name}</h3></div>
+      <p>${c.blurb}</p>
+      <div class="perk"><b>${c.perk[0]}.</b> ${c.perk[1]}</div>
+      <button class="btn" data-act="pick" data-v="${c.id}">Play as ${c.name}</button>
+    </article>`).join('');
+  return `<section style="display:grid;gap:18px">
+    <div class="intro"><h2>Choose your character</h2>
+    <p>Walk across seven skill zones, from Fundamentals Meadow to Launch Tower. Critters stop you with questions, and more hide in tall grass, ponds and trees. Answer right and they let you pass and become your friend, which raises your popularity. Answer wrong and they punch hard: three or four punches and you black out.</p>
+    <p>Friends you've made will sometimes run over and hug you back to health. Black out and you wake up in the Library, where you have to study every question you got wrong before you can head back out.</p></div>
+    <div class="chars">${cards}</div></section>`;
+}
+
+function viewBattle() {
+  const b = S.battle, c = char(), z = zoneById(b.zone);
+  const kindTag = b.kind === 'boss' ? '<span class="tag boss">Boss</span>' : b.kind === 'guardian' ? '<span class="tag boss">Guardian</span>' : '<span class="tag">Wild</span>';
+  const mood = b.phase === 'won' ? '<span class="tag calm">Friend</span>' : b.angry ? '<span class="tag angry">Angry</span>' : '<span class="tag calm">Curious</span>';
+  const hearts = '♥'.repeat(b.trust) + `<span>${'♥'.repeat(Math.max(0, b.need - b.trust))}</span>`;
+  const arena = `<div class="arena hab-${b.kind === 'wild' ? b.habitat : 'grass'} ${b.fx || ''}">
+    <div class="finfo"><div class="infobox"><div class="nm"><h3>${esc(b.name)}</h3><div class="tags">${kindTag}${mood}</div></div>
+      <div class="hint">${esc(z.name)} · Trust <span class="trust">${hearts}</span></div></div></div>
+    <div class="fspr"><div class="spr">${critterSVG(b.art, { angry: b.phase !== 'won' && (b.angry || b.kind !== 'wild'), face: -1 })}<div class="hearts">♥ ♥ ♥</div></div></div>
+    <div class="mspr"><div class="spr">${personSVG(c.look)}<div class="pow">POW!</div></div></div>
+    <div class="minfo"><div class="infobox"><div class="nm"><h3>${c.name}</h3><span class="num hint">${S.hp} / ${S.maxHp}</span></div>
+      <div class="bar"><i class="${barCls(S.hp, S.maxHp)}" style="width:${(S.hp / S.maxHp) * 100}%"></i></div></div></div>
+  </div>`;
+  return `<section class="battle">${arena}<div class="dialog">${dialog(b, c)}</div></section>`;
+}
+
+function dialog(b, c) {
+  const runBtn = '<button class="btn ghost" data-act="run">Run away</button>';
+  if (b.phase === 'intro') {
+    const appear = {
+      grass: `A wild <b>${esc(b.name)}</b> jumped out of the tall grass!`,
+      water: `Splash! A wild <b>${esc(b.name)}</b> leapt out of the water!`,
+      tree: `You bumped the tree and a wild <b>${esc(b.name)}</b> tumbled out of the branches!`,
+      rare: `Zzzt! Something glitched, and a rare <b>${esc(b.name)}</b> appeared out of nowhere!`
+    }[b.habitat];
+    const say = b.kind === 'wild'
+      ? `${appear} Answer its question right and it will become your friend.${b.habitat === 'rare' ? ' Rare friends are worth extra popularity.' : ''}`
+      : b.kind === 'boss'
+        ? `<b>${esc(b.name)}</b> stands on the launch pad. “${esc(b.taunt)}” Answer ${b.need} questions right to win it over and ship your app.`
+        : `<b>${esc(b.name)}</b>, guardian of ${esc(zoneById(b.zone).name)}, blocks your way. ${esc(b.taunt)} Answer ${b.need} questions right to win its trust.`;
+    return `<p class="say">${say}</p><div class="actions"><button class="btn" data-act="ask" data-primary>Take the question</button>${runBtn}</div>`;
+  }
+  if (b.phase === 'ask') {
+    const q = b.q;
+    const opts = q.opts.map((o, i) => `<button class="opt" data-act="answer" data-v="${i}" ${b.hidden.includes(i) ? 'disabled' : ''}><span class="k">${i + 1}</span><span>${esc(o)}</span></button>`).join('');
+    const hint = S.char === 'res' ? `<button class="btn ghost" data-act="hint" ${S.hints <= 0 || b.hidden.length ? 'disabled' : ''}>50/50 hint (${S.hints} left)</button>` : '';
+    return `<div><div class="eyebrow">${esc(b.name)} asks · ${esc(zoneById(q.zone).name)}</div><p class="question">${esc(q.q)}</p></div>
+      <div class="opts">${opts}</div><div class="actions">${hint}${runBtn}<span class="hint">Press 1–4 to answer</span></div>`;
+  }
+  const q = b.q;
+  if (b.phase === 'right') {
+    return `<div class="feedback" role="status"><b>Right! ${esc(b.name)} trusts you a bit more (${b.trust} of ${b.need}).</b>${esc(q.ex)}</div>
+      <div class="actions"><button class="btn" data-act="ask" data-primary>Next question</button>${runBtn}</div>`;
+  }
+  if (b.phase === 'wrong' || b.phase === 'fainted') {
+    const fainted = b.phase === 'fainted';
+    return `<div class="feedback no" role="status"><b>Wrong! ${esc(b.name)} gets angry and punches you. −${b.dmg} health.</b>
+      The right answer was “${esc(q.opts[q.c])}”. ${esc(q.ex)}</div>
+      ${fainted ? `<p class="say">${c.name} took one punch too many and blacked out. The critters carry you to the Library, where you have to study what you got wrong before heading back out.</p><div class="actions"><button class="btn" data-act="leave" data-primary>Wake up in the Library</button></div>`
+        : `<div class="actions"><button class="btn" data-act="ask" data-primary>Try another question</button>${runBtn}</div>`}`;
+  }
+  if (b.phase === 'won') {
+    return `<div class="feedback" role="status"><b>Right! ${esc(b.name)} ${b.kind === 'wild' ? 'becomes your friend' : 'steps aside and becomes your friend'}. Popularity +${b.gain}.</b>${esc(q.ex)}${b.angry ? ' It was angry earlier, so you got half the usual popularity.' : ''}</div>
+      ${b.unlockMsg ? `<p class="say">${esc(b.unlockMsg.replace(`${b.name} is your friend now. `, ''))}</p>` : ''}
+      <div class="actions"><button class="btn" data-act="leave" data-primary>${b.kind === 'boss' ? 'Ship it' : 'Back to the map'}</button></div>`;
+  }
+  return '';
+}
+
+function viewLibrary() {
+  const L = S.lib, readN = L.docs.filter(k => L.read.includes(k)).length, all = readN === L.docs.length;
+  const docs = L.docs.map(k => { const [z, i] = k.split(':'); return { k, z, q: QUESTIONS[z][Number(i)] }; });
+  const list = docs.map(d => `<button class="doc ${L.open === d.k ? 'on' : ''} ${L.read.includes(d.k) ? 'done' : ''}" data-act="openDoc" data-v="${d.k}">
+      <span class="eyebrow">${esc(zoneById(d.z).name)}</span><span>${esc(d.q.q)}</span><span class="st">${L.read.includes(d.k) ? '✓ Read' : 'Unread'}</span></button>`).join('');
+  const o = docs.find(d => d.k === L.open);
+  const reader = o ? `<article class="reader">
+      <div class="eyebrow">${esc(zoneById(o.z).name)} · Study notes</div>
+      <h3>${esc(o.q.q)}</h3>
+      <p>${esc(ZONE_NOTES[o.z])}</p>
+      <div class="ans"><span class="eyebrow">The answer</span><b>${esc(o.q.a[0])}</b></div>
+      <p>${esc(o.q.ex)}</p>
+      <p class="note-sm">Tempting wrong answers: ${o.q.a.slice(1).map(esc).join(' · ')}</p>
+      <div class="actions">${L.read.includes(o.k) ? '<span class="note-sm">✓ You have read this one.</span>' : `<button class="btn" data-act="readDoc" data-v="${o.k}" data-primary>I've read this</button>`}</div>
+    </article>` : `<article class="reader"><h3>The shelves are quiet</h3><p>No documents yet. Every question you get wrong is written up here so you can study it later.</p></article>`;
+  const head = L.forced
+    ? `<h2>You woke up in the Library</h2><p>The critters carried you here after you blacked out. Read every document about the questions you got wrong. When you finish, your health is restored and you can head back out.</p>`
+    : `<h2>The Library</h2><p>Every question you have ever got wrong is filed here. Reading is optional when you visit on your own.</p>`;
+  const exitLabel = L.forced ? (all ? 'Venture back out' : `Read ${L.docs.length - readN} more to leave`) : 'Leave the Library';
+  return `<section class="library">
+    <div class="shelf" aria-hidden="true"></div>
+    <div class="lib-head">${head}</div>
+    <div class="actions"><span class="chip num">${readN} / ${L.docs.length} read</span>
+      <button class="btn ${L.forced && !all ? '' : ''}" data-act="exitLib" ${L.forced && !all ? 'disabled' : (all || !L.forced ? 'data-primary' : '')}>${exitLabel}</button></div>
+    <div class="lib-grid">${docs.length ? `<div class="docs">${list}</div>` : ''}${reader}</div>
+  </section>`;
+}
+
+function viewEnd() {
+  const c = char();
+  const pct = S.asked ? Math.round((S.right / S.asked) * 100) : 0;
+  const dex = ALL_CRITTERS.map(cr => S.friends.includes(cr.id)
+    ? `<div>${critterSVG(cr.art)}<span>${esc(cr.name)}</span></div>`
+    : `<div class="miss">${critterSVG({ ...cr.art, body: '#3a4573', belly: '#3a4573', acc: 'none' })}<span>???</span></div>`).join('');
+  return `<section class="ending">
+    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">${personSVG(c.look).replace('<svg', '<svg style="width:110px;height:110px"')}<div><div class="eyebrow">Launch Tower cleared</div><h2>Shipped.</h2>
+      <p>${c.name} the ${c.role} won over Scope Creep and launched the app, after crossing every zone from Fundamentals to Launch.</p></div></div>
+    <div class="stats">
+      <div class="stat"><span class="eyebrow">Popularity</span><span class="v">${S.pop}</span></div>
+      <div class="stat"><span class="eyebrow">Friends</span><span class="v">${S.friends.length} / ${ALL_CRITTERS.length}</span></div>
+      <div class="stat"><span class="eyebrow">Answers right</span><span class="v">${S.right} / ${S.asked}</span><span class="hint">${pct}%</span></div>
+      <div class="stat"><span class="eyebrow">Punches taken</span><span class="v">${S.punches}</span><span class="hint">${S.faints} blackouts</span></div>
+      <div class="stat"><span class="eyebrow">Hugs from friends</span><span class="v">${S.hugs}</span></div>
+      <div class="stat"><span class="eyebrow">Docs studied</span><span class="v">${S.docsRead}</span></div>
+    </div>
+    <div><div class="eyebrow" style="margin-bottom:8px">Critterdex</div><div class="dex">${dex}</div></div>
+    <div class="actions"><button class="btn" data-act="restart">${S.confirmRestart ? 'Click again to play again' : 'Play again'}</button></div>
+  </section>`;
+}
+
+function render() {
+  renderTop(); renderHud();
+  document.getElementById('world').hidden = S.screen !== 'world';
+  const panel = document.getElementById('panel');
+  panel.innerHTML = S.screen === 'select' ? viewSelect() : S.screen === 'battle' ? viewBattle() : S.screen === 'end' ? viewEnd() : S.screen === 'library' ? viewLibrary() : '';
+  if (S.screen === 'world') renderMsg();
+}
+
+/* ================= INPUT ================= */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+  A[b.dataset.act]?.(b.dataset.v);
+});
+document.addEventListener('pointerdown', () => SFX.init());
+document.addEventListener('keydown', ev => {
+  SFX.init();
+  if ((ev.key === 'm' || ev.key === 'M') && !(ev.target instanceof HTMLInputElement)) { A.mute(); return; }
+  if (S.screen === 'world') {
+    const d = KEYMAP[ev.key];
+    if (d) { ev.preventDefault(); if (!R.held.includes(d)) R.held.push(d); }
+    return;
+  }
+  if (S.screen === 'battle') {
+    const b = S.battle, k = Number(ev.key);
+    if (b.phase === 'ask' && k >= 1 && k <= 4) { ev.preventDefault(); A.answer(k - 1); return; }
+    if (ev.key === 'Enter' && !(ev.target instanceof HTMLButtonElement)) { const p = document.querySelector('[data-primary]'); if (p) { ev.preventDefault(); p.click(); } }
+    if (ev.key === 'Escape') A.run();
+  }
+});
+document.addEventListener('keyup', ev => { const d = KEYMAP[ev.key]; if (d) R.held = R.held.filter(x => x !== d); });
+window.addEventListener('blur', () => { R.held = []; });
+document.querySelectorAll('.dpad button').forEach(btn => {
+  const d = btn.dataset.dir;
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); if (!R.held.includes(d)) R.held.push(d); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, () => { R.held = R.held.filter(x => x !== d); }));
+});
+document.fonts?.ready?.then(() => { R.bgKey = null; });
+
+/* ================= BOOT (keeps progress across live updates) ================= */
+window.claude?.hot?.snapshot?.(() => ({ state: S }));
+function boot(data) {
+  if (data && data.state && data.state.screen) { S = data.state; S.confirmRestart = false; }
+  loadImages(); render(); requestAnimationFrame(loop);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
