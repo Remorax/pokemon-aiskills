@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Skill Critters</title>
+<title>Pookiémon</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -87,6 +87,27 @@ canvas { width: 100%; height: auto; display: block; background: #2f7a3a; }
 .dpad .l { grid-column: 1; grid-row: 2; }
 .dpad .d { grid-column: 2; grid-row: 2; }
 .dpad .r { grid-column: 3; grid-row: 2; }
+
+/* Title hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr); align-items: center; gap: 12px; padding: 22px 16px;
+  border: 2px solid var(--line); border-radius: 18px; background: radial-gradient(ellipse at 50% 120%, #2f3f7a 0%, var(--panel) 60%); overflow: hidden; }
+.hero-side { display: flex; justify-content: center; gap: 4px; }
+.hero-mon { width: clamp(56px, 9vw, 104px); animation: bob 2.4s ease-in-out infinite; }
+.hero-mon:nth-child(2) { margin-top: 36px; }
+.hero-mon svg { width: 100%; height: auto; display: block; }
+.hero-text { text-align: center; display: grid; gap: 6px; }
+.hero-ask { font-family: var(--display); font-size: clamp(18px, 2.6vw, 26px); color: var(--muted); }
+.hero-title { font-size: clamp(32px, 6vw, 62px); line-height: 1.05; }
+.hero-title span { color: var(--accent); display: inline-block; text-shadow: 0 4px 0 #b8862b; }
+.hero-sub { font-size: clamp(15px, 1.8vw, 18px); color: var(--ink); }
+@media (max-width: 560px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-side { order: 2; }
+  .hero-side:first-child { order: 0; }
+  .hero-text { order: 1; }
+  .hero-mon:nth-child(2) { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-mon { animation: none; } }
 
 /* Character select */
 .intro { display: grid; gap: 6px; max-width: 70ch; }
@@ -203,7 +224,7 @@ canvas { width: 100%; height: auto; display: block; background: #2f7a3a; }
 
 <div class="app">
   <header class="top">
-    <div class="brand"><h1>Skill Critters</h1><span>Make friends with AI-skill critters. Get popular. Ship the app.</span></div>
+    <div class="brand"><h1>Pookiémon</h1><span>Learn AI while having fun</span></div>
     <div id="topRight"></div>
   </header>
   <div id="hud"></div>
@@ -942,7 +963,18 @@ function viewSelect() {
       <div class="perk"><b>${c.perk[0]}.</b> ${c.perk[1]}</div>
       <button class="btn" data-act="pick" data-v="${c.id}">Play as ${c.name}</button>
     </article>`).join('');
+  const side = ids => `<div class="hero-side" aria-hidden="true">${ids.map((id, i) => `<div class="hero-mon" style="animation-delay:${i * 0.4}s">${critterSVG(critterById(id).art, { face: i % 2 ? -1 : 1 })}</div>`).join('')}</div>`;
+  const hero = `<div class="hero">
+    ${side(['h-glitchling', 'h-splashbyte'])}
+    <div class="hero-text">
+      <p class="hero-ask">Want to learn AI?</p>
+      <h2 class="hero-title">Come play <span>Pookiémon!</span></h2>
+      <p class="hero-sub">Learn AI while having fun.</p>
+    </div>
+    ${side(['g-launch', 'h-leafnode'])}
+  </div>`;
   return `<section style="display:grid;gap:18px">
+    ${hero}
     <div class="intro"><h2>Choose your character</h2>
     <p>Walk across seven skill zones, from Fundamentals Meadow to Launch Tower. Critters stop you with questions, and more hide in tall grass, ponds and trees. Answer right and they let you pass and become your friend, which raises your popularity. Answer wrong and they punch hard: three or four punches and you black out.</p>
     <p>Friends you've made will sometimes run over and hug you back to health. Black out and you wake up in the Library, where you have to study every question you got wrong before you can head back out.</p></div>
