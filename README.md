@@ -11,3 +11,5 @@ Walk through seven skill zones, from Fundamentals Meadow to Launch Tower. Critte
 - Sound: M toggles it
 
 All critters, art and sound are original and generated in code. The skill path is loosely based on the AI Dev conference skill areas (DeepLearning.AI).
+
+**Trailer:** [watch it here](https://remorax.github.io/pokemon-aiskills/trailer.html) (narration, music and sound effects made with ElevenLabs).
